@@ -82,7 +82,7 @@ async function poll(postId: string): Promise<void> {
 async function download(host: HTMLElement): Promise<void> {
   const target = targets.get(host);
   if (!target || !enabled || !supportedPage() || activeJobs.has(target.post.postId)) return;
-  const post = target.post;
+  let post = target.post;
   const starting: JobStatus = {
     postId: post.postId,
     jobId: "pending",
@@ -91,6 +91,13 @@ async function download(host: HTMLElement): Promise<void> {
   activeJobs.set(post.postId, starting);
   updateButtons(post.postId);
   try {
+    // 動画の描画が配信情報より早い場合だけ，同じ投稿のキャッシュを一度再確認する．
+    if (post.media.some((item) => item.kind === "video" && !item.url)) {
+      if (!cache.get(post.postId)?.media.length)
+        await new Promise((resolve) => setTimeout(resolve, TIMING.videoInfoWaitMs));
+      const known = cache.get(post.postId);
+      if (known?.media.length) post = known;
+    }
     const reply: DownloadReply = await chrome.runtime.sendMessage({ type: START_DOWNLOAD, post });
     if (!reply?.ok) throw new Error(reply?.error ?? "ダウンロードを開始できませんでした");
     applyStatus(reply.status);
@@ -202,6 +209,8 @@ window.addEventListener("message", (event: MessageEvent) => {
   for (const value of event.data.posts) {
     const post = validatePost(value);
     if (post) {
+      // 同じ投稿のメディアを省略した応答で，取得済みの配信情報を消さない．
+      if (!post.media.length && cache.get(post.postId)?.media.length) continue;
       cache.delete(post.postId);
       cache.set(post.postId, post);
     }

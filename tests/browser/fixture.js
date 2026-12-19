@@ -135,8 +135,11 @@ async function run() {
   document.querySelector("#post-112 [data-testid='tweetPhoto']").remove();
   await until(() => !button("112"));
   assert(!button("112"), "メディア削除後は古いボタンを除去");
+  const videoIcon = document.querySelector('[data-post-id="117"] button svg');
+  addPost("117", []);
   publish(); publish();
   await wait();
+  assert(videoIcon.isConnected, "再解析で動画のダウンロードアイコンを差し替えない");
   assert(document.querySelectorAll("#post-102 .xmd-button").length === 1, "再解析してもボタンを重複追加しない");
   for (const listener of storageListeners) listener({ enabled: { newValue: false } }, "local");
   await until(() => document.querySelectorAll(".xmd-button").length === 0);
@@ -159,10 +162,15 @@ async function run() {
     modern.querySelector('[data-press-control] .xmd-button') === null &&
     modern.querySelector('[role="group"] > [data-post-id="117"]'), "新しいホームで動画操作部を避けて投稿と引用に1つずつ表示");
   modern.querySelector('[data-post-id="117"] button').click();
-  assert(calls.at(-1).media[0].url === video.url, "新しいホームの動画を配信情報に関連付ける");
+  assert(calls.at(-1).postId === "117" && calls.at(-1).media[0].url === video.url, "メディア省略後もホームの動画を初回クリックで保存");
   modern.querySelector('[data-quote="true"] button').click();
   assert(calls.at(-1).postId === "118" && calls.at(-1).media[0].url === photo("quoted").url, "引用カードの入れ子の画像を引用元のIDで保存");
   assert(document.querySelector('#post-119 [data-post-id="119"]'), "time要素のない詳細で動画を検出");
+  button("119").click();
+  addPost("119", [video]);
+  publish();
+  await until(() => calls.at(-1).postId === "119");
+  assert(calls.at(-1).media[0].url === video.url, "クリック後に届いた配信情報を同じ動画の保存に使用");
   button("120").click();
   assert(calls.at(-1).postId === "120" && calls.at(-1).media[0].url === photo("photo").url, "新しいホームの画像を最高解像度で保存");
   history.pushState({}, "", "/i/chat");
