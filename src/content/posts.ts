@@ -60,19 +60,25 @@ function quoteRoots(article: HTMLElement): HTMLElement[] {
   return [...article.querySelectorAll<HTMLElement>(X_DOM.quote)].filter(
     (node) =>
       node.closest(X_DOM.article) === article &&
-      !!node.querySelector(X_DOM.quoteAuthor) &&
+      (node.matches(X_DOM.embeddedQuote) || !!node.querySelector(X_DOM.quoteAuthor)) &&
       !node.parentElement?.closest(X_DOM.quote),
   );
 }
 
 function identity(root: HTMLElement, excluded: HTMLElement[]): PostIdentity | undefined {
+  if (root.matches(X_DOM.embeddedQuote) && root.dataset.href) {
+    const id = parsePostLink(root.dataset.href);
+    if (id) return id;
+  }
   const links = [...root.querySelectorAll<HTMLAnchorElement>(X_DOM.postLink)].filter(
     (link) =>
       link.closest(X_DOM.article) === root.closest(X_DOM.article) &&
       !excluded.some((quote) => quote.contains(link)),
   );
   const preferred =
-    links.find((link) => link.querySelector(X_DOM.timestamp)) ??
+    links.find(
+      (link) => link.matches(X_DOM.timestampLink) || link.querySelector(X_DOM.timestamp),
+    ) ??
     links.find((link) => isPostAnalyticsPath(link.pathname)) ??
     links.find((link) => isPostMediaPath(link.pathname));
   return preferred ? parsePostLink(preferred.href) : undefined;

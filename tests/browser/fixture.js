@@ -11,6 +11,9 @@ const video = { kind: "video", url: "https://video.twimg.com/fixture/1280x720/vi
 const image = (name) => `<div data-testid="tweetPhoto" class="media"><img alt="投稿画像" src="https://pbs.twimg.com/media/${name}?format=jpg&name=small"></div>`;
 const movie = '<div data-testid="tweetPhoto" class="media"><div data-testid="videoPlayer">投稿動画</div></div>';
 const bar = '<div role="group"><button data-testid="reply">返信</button><button data-testid="like">いいね</button><button>共有</button></div>';
+// data-testid・time 要素がないホームと詳細の構造．動画の操作部も role="group" を持つ．
+const actionBar = '<div role="group"><div data-engagement-action="reply"><button>返信</button></div><div><button data-engagement-action="share">共有</button></div></div>';
+const player = '<div role="group" data-press-control><video></video><button>再生</button></div>';
 
 function article(id, content, name = "example") {
   return `<article data-testid="tweet" id="post-${id}"><a href="https://x.com/${name}/status/${id}"><time>${name} · 1時間</time></a>${content}${bar}</article>`;
@@ -29,6 +32,7 @@ addPost("108", [video]);
 addPost("109", [photo("repost")]);
 addPost("110", [photo("tile-one"), photo("tile-two")]);
 addPost("111", [photo("hidden")]);
+addPost("117", [video]);
 document.getElementById("posts").innerHTML =
   article("101", `<p>リンクカードのみ</p><div data-testid="card.wrapper">${image("card")}</div>`) +
   article("102", `<p>複数画像</p>${image("one")}${image("two")}`) +
@@ -39,7 +43,14 @@ document.getElementById("posts").innerHTML =
   article("109", `<p>リポストされた元ポスト</p>${image("repost")}`) +
   `<div class="grid" id="tile"><a href="https://x.com/example/status/110/photo/1">${image("tile-one")}</a></div>` +
   article("111", `<div data-testid="sensitiveMediaInterstitial">メディアを表示する</div>${image("hidden")}`) +
-  article("115", `<p>独立した入れ子ポスト</p>${article("116", image("nested"))}`);
+  article("115", `<p>独立した入れ子ポスト</p>${article("116", image("nested"))}`) +
+  `<article role="none" id="post-117"><a id="_r_a_-time" href="https://x.com/example/status/117">1時間</a>
+    ${player}<div role="link" data-slot="embedded-tweet-frame" data-href="/author/status/118">
+      <article><a data-engagement-action="media" href="/author/status/118/photo/1"><img src="https://pbs.twimg.com/media/quoted?format=jpg&name=small"></a></article>
+    </div>${actionBar}</article>` +
+  `<article id="post-119"><a aria-current="page" href="https://x.com/example/status/119">日時</a>${player}${actionBar}</article>` +
+  `<article id="post-120"><a id="_r_b_-time" href="https://x.com/example/status/120">2時間</a>
+    <a data-engagement-action="media" href="/example/status/120/photo/1"><img src="https://pbs.twimg.com/media/photo?format=jpg&name=small"></a>${actionBar}</article>`;
 
 window.addEventListener("message", (event) => {
   if (event.data?.channel === bridge && event.data.type === "ready") {
@@ -143,6 +154,17 @@ async function run() {
   await until(() => document.querySelector("#post-114 [data-post-id='114']"));
   button("114").click(); await wait(150);
   assert(calls.at(-1).postId === "114", "仮想スクロールで再利用されたDOMの投稿IDを更新");
+  const modern = document.getElementById("post-117");
+  assert(modern.querySelectorAll(".xmd-button").length === 2 &&
+    modern.querySelector('[data-press-control] .xmd-button') === null &&
+    modern.querySelector('[role="group"] > [data-post-id="117"]'), "新しいホームで動画操作部を避けて投稿と引用に1つずつ表示");
+  modern.querySelector('[data-post-id="117"] button').click();
+  assert(calls.at(-1).media[0].url === video.url, "新しいホームの動画を配信情報に関連付ける");
+  modern.querySelector('[data-quote="true"] button').click();
+  assert(calls.at(-1).postId === "118" && calls.at(-1).media[0].url === photo("quoted").url, "引用カードの入れ子の画像を引用元のIDで保存");
+  assert(document.querySelector('#post-119 [data-post-id="119"]'), "time要素のない詳細で動画を検出");
+  button("120").click();
+  assert(calls.at(-1).postId === "120" && calls.at(-1).media[0].url === photo("photo").url, "新しいホームの画像を最高解像度で保存");
   history.pushState({}, "", "/i/chat");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await until(() => !document.querySelector(".xmd-button"));
