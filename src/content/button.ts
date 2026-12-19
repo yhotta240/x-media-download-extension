@@ -23,6 +23,7 @@ export function setButtonState(
   state: ButtonState,
   detail?: string,
 ): void {
+  if (button.dataset.state === state && state === "idle") return;
   button.dataset.state = state;
   button.disabled = state !== "idle";
   button.setAttribute("aria-busy", String(state === "processing"));

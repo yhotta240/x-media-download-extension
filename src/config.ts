@@ -18,6 +18,8 @@ export const LIMITS = {
 } as const;
 
 export const TIMING = {
+  // 動画の描画が配信情報の到着に先行した場合だけ待つ上限．
+  videoInfoWaitMs: 1500,
   // 成功・失敗を読める時間を確保し，その後に再ダウンロードを許可する．
   resultDisplayMs: 2200,
   // 完了通知の取りこぼしやService Worker再起動を補う問い合わせ間隔．
